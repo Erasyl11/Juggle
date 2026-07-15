@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> - Juggling King</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --rm-blue: #1e3a8a;
+            --rm-gold: #eab308;
+            --text-light: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            margin: 0; padding: 0; box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        header h1 {
+            font-size: 2.2rem;
+            color: var(--text-light);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        header span {
+            color: var(--rm-gold);
+            font-weight: bold;
+        }
+
+        /* --- BENTO GRID LAYOUT --- */
+        .bento-container {
+            max-width: 1000px;
+            width: 100%;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: auto 450px;
+            gap: 15px;
+            flex-grow: 1;
+        }
+
+        .bento-card {
+            background-color: var(--card-bg);
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+
+        /* Top row cards */
+        .card-score {
+            grid-column: span 1;
+        }
+        .card-high {
+            grid-column: span 1;
+        }
+        .card-controls {
+            grid-column: span 2;
+        }
+
+        /* Bottom Row - Game Arena */
+        .card-arena {
+            grid-column: span 4;
+            position: relative;
+            overflow: hidden;
+            background: radial-gradient(circle, #1e3a8a 0%, #0f172a 100%);
+            cursor: pointer;
+            padding: 0;
+            display: block; /* Required for absolute canvas mapping */
+        }
+
+        .bento-card h3 {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .bento-card .value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--rm-gold);
+        }
+
+        .btn {
+            background-color: var(--rm-gold);
+            color: var(--bg-dark);
+            border: none;
+            padding: 10px 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, background-color 0.2s;
+            text-transform: uppercase;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            background-color: #fde047;
+        }
+
+        /* --- CANVAS --- */
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* --- GAME OVER SCREEN OVERLAY --- */
+        .game-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 16px;
+            z-index: 10;
+        }
+
+        .game-overlay h2 {
+            font-size: 2.5rem;
+            color: #ef4444;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 20px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        footer span {
+            color: var(--text-light);
+            font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+            .bento-container {
+                grid-template-columns: repeat(2, 1fr);
+                grid-template-rows: auto auto 400px;
+            }
+            .card-score { grid-column: span 1; }
+            .card-high { grid-column: span 1; }
+            .card-controls { grid-column: span 2; }
+            .card-arena { grid-column: span 2; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+    <h1> football<span>Juggling King</span></h1>
+    </header>
+
+    <div class="bento-container">
+        <!-- SCORE CARD -->
+        <div class="bento-card card-score">
+            <h3>Score</h3>
+            <div class="value" id="score">0</div>
+        </div>
+
+        <!-- HIGH SCORE CARD -->
+        <div class="bento-card card-high">
+            <h3>High Score</h3>
+            <div class="value" id="highscore">0</div>
+        </div>
+
+        <!-- CONTROLS CARD -->
+        <div class="bento-card card-controls">
+            <button class="btn" id="startBtn">Start Game</button>
+        </div>
+
+        <!-- GAME ARENA -->
+        <div class="bento-card card-arena" id="arenaContainer">
+            <canvas id="gameCanvas"></canvas>
+            
+            <!-- Start / Game Over Overlay -->
+            <div class="game-overlay" id="overlay">
+                <h2 id="overlayText">Keep it up!</h2>
+                <p style="margin-bottom: 20px; color: var(--text-muted);">Click or tap the ball to keep it in the air!</p>
+                <button class="btn" id="overlayBtn">Play</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        &copy; 2026 Real Madrid Arcade. Developed by <span>Erasyl</span>.
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const arenaContainer = document.getElementById('arenaContainer');
+        
+        const scoreEl = document.getElementById('score');
+        const highscoreEl = document.getElementById('highscore');
+        const startBtn = document.getElementById('startBtn');
+        const overlay = document.getElementById('overlay');
+        const overlayText = document.getElementById('overlayText');
+        const overlayBtn = document.getElementById('overlayBtn');
+
+        let score = 0;
+        let highscore = 0;
+        let gameActive = false;
+        let animationFrameId;
+
+        // Ball specifications
+        let ball = {
+            x: 0,
+            y: 0,
+            radius: 30,
+            vx: 0,
+            vy: 0,
+            gravity: 0.25,
+            bounce: -8
+        };
+
+        // Resize Canvas dynamically to match layout container
+        function resizeCanvas() {
+            canvas.width = arenaContainer.clientWidth;
+            canvas.height = arenaContainer.clientHeight;
+            if(!gameActive) {
+                resetBall();
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+        setTimeout(resizeCanvas, 100);
+
+        function resetBall() {
+            ball.x = canvas.width / 2;
+            ball.y = 80;
+            ball.vx = (Math.random() - 0.5) * 4;
+            ball.vy = 1;
+        }
+
+        function startGame() {
+            score = 0;
+            scoreEl.textContent = score;
+            resetBall();
+            gameActive = true;
+            overlay.classList.add('hidden');
+            startBtn.textContent = "Restart";
+            
+            if(animationFrameId) cancelAnimationFrame(animationFrameId);
+            update();
+        }
+
+        function gameOver() {
+            gameActive = false;
+            overlay.classList.remove('hidden');
+            overlayText.textContent = "Game Over";
+            startBtn.textContent = "Start Game";
+            if(score > highscore) {
+                highscore = score;
+                highscoreEl.textContent = highscore;
+            }
+        }
+
+        // Handle Click / Tap on Ball
+        function handleHit(clientX, clientY) {
+            if(!gameActive) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const clickX = clientX - rect.left;
+            const clickY = clientY - rect.top;
+
+            // Distance calculation formula
+            const dist = Math.sqrt((clickX - ball.x)**2 + (clickY - ball.y)**2);
+
+            // If clicked precisely inside the ball radius
+            if (dist <= ball.radius + 15) { // Adding slight tolerance padding for better responsiveness
+                score++;
+                scoreEl.textContent = score;
+
+                // Physics modification on hit
+                ball.vy = ball.bounce - (score * 0.1); // Gets faster over time
+                ball.vx = (ball.x - clickX) * 0.4; // Direct direction based on where it was hit
+            }
+        }
+
+        canvas.addEventListener('mousedown', (e) => handleHit(e.clientX, e.clientY));
+        canvas.addEventListener('touchstart', (e) => {
+            if(e.touches.length > 0) {
+                handleHit(e.touches[0].clientX, e.touches[0].clientY);
+            }
+            e.preventDefault();
+        }, { passive: false });
+
+        startBtn.addEventListener('click', startGame);
+        overlayBtn.addEventListener('click', startGame);
+
+        // Core Game Engine Loop
+        function update() {
+            if(!gameActive) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Apply gravity metrics
+            ball.vy += ball.gravity;
+            ball.x += ball.vx;
+            ball.y += ball.vy;
+
+            // Handle horizontal wall collisions
+            if (ball.x - ball.radius < 0) {
+                ball.x = ball.radius;
+                ball.vx *= -1;
+            }
+            if (ball.x + ball.radius > canvas.width) {
+                ball.x = canvas.width - ball.radius;
+                ball.vx *= -1;
+            }
+
+            // Top ceiling boundary limits
+            if (ball.y - ball.radius < 0) {
+                ball.y = ball.radius;
+                ball.vy = 1;
+            }
+
+            // Ground limit detection (Lose condition)
+            if (ball.y + ball.radius > canvas.height) {
+                gameOver();
+                return;
+            }
+
+            // RENDER BALL - Classic high-contract vector football design
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#000000';
+            ctx.stroke();
+            ctx.closePath();
+
+            // Inner Pentagons / Design detailing mapping
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius * 0.4, 0, Math.PI * 2);
+            ctx.fillStyle = '#1e293b';
+            ctx.fill();
+            ctx.closePath();
+
+            // Radial lines linking patterns
+            for(let i=0; i<5; i++) {
+                let angle = (Math.PI * 2 / 5) * i;
+                ctx.beginPath();
+                ctx.moveTo(ball.x + Math.cos(angle)*ball.radius*0.4, ball.y + Math.sin(angle)*ball.radius*0.4);
+                ctx.lineTo(ball.x + Math.cos(angle)*ball.radius, ball.y + Math.sin(angle)*ball.radius);
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.closePath();
+            }
+            ctx.restore();
+
+            animationFrameId = requestAnimationFrame(update);
+        }
+    </script>
+</body>
+</html>
